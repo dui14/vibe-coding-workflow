@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, readFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, utimesSync, symlinkSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { cli, gitRepo, git, runHook } from './helpers.mjs';
+import { cli, gitRepo, git, runHook, tempDir } from './helpers.mjs';
+import { mainRoot } from '../templates/core/.agents/hooks/lib.mjs';
 
 const PENDING_PLAN = '# Fix login\n\nStatus: awaiting-approval\n\n## Acceptance\n- `node -e "process.exit(0)"` exits 0\n';
 
@@ -141,4 +142,13 @@ test('case 1: one spec approval takes an idea to a build on a branch', (t) => {
   const future = new Date(Date.now() + 60000);
   utimesSync(later, future, future);
   assert.equal(runHook(dir, 'guard.mjs', write(dir, 'src/export.ts', 'builder')).status, 2);
+});
+
+test('a worktree reached through a link or short path still finds the main checkout', (t) => {
+  const dir = setup(t);
+  const tree = join(dir, '.worktrees', 'feat-link');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feat/link', tree);
+  const link = join(tempDir(t), 'link');
+  symlinkSync(tree, link, 'junction');
+  assert.equal(realpathSync.native(mainRoot(link)), realpathSync.native(dir));
 });

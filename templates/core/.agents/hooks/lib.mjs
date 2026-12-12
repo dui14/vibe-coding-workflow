@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, dirname, basename, isAbsolute } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -185,12 +185,20 @@ export function gitState(cwd, gitCfg) {
   return { branch: currentBranch(cwd), base: baseBranch(cwd, gitCfg), hasCommits: hasCommits(cwd) };
 }
 
+function realPath(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
 export function mainRoot(root) {
   const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const own = git(root, ['rev-parse', '--path-format=absolute', '--git-dir']);
   if (!common || !own || resolve(common) === resolve(own) || basename(common) !== '.git') return root;
   const top = git(root, ['rev-parse', '--show-toplevel']);
-  return top ? join(dirname(common), relative(top, root)) : root;
+  return top ? join(dirname(common), relative(realPath(top), realPath(root))) : root;
 }
 
 export function resolveRole(input, team) {
