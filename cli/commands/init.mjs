@@ -7,8 +7,9 @@ import { readManifest, newManifest, writeManifest } from '../manifest.mjs';
 import { buildCorePlan, missingUiSkills } from '../core.mjs';
 import { detectAgents, detectCase } from '../detect.mjs';
 import { ADAPTERS, adapterById } from '../adapters/index.mjs';
-import { createPrompter } from '../prompt.mjs';
-import { configureGitHooks } from '../git.mjs';
+import { createPrompter, PromptCancelled } from '../prompt.mjs';
+import { configureGitHooks, initRepo, isGitRepo } from '../git.mjs';
+import { commandExists } from '../detect.mjs';
 import { syncAdapters } from './sync.mjs';
 import { out, printResults } from '../report.mjs';
 
@@ -65,16 +66,33 @@ function teamOverride(team) {
   return { '.agents/team.json': `${JSON.stringify({ ...template, orchestratorOnly: false }, null, 2)}\n` };
 }
 
+function ensureGitRepo(root) {
+  if (isGitRepo(root)) return;
+  if (!commandExists('git')) {
+    out('git is not installed. Install git, run "git init" here, then run this installer again to turn on branch protection.');
+    return;
+  }
+  out(initRepo(root) ? 'Initialized a git repository (needed for branch protection).' : 'git init failed. Run "git init" here, then run this installer again.');
+}
+
+export function thirdPartyInstalls(root, choices, registry) {
+  const installs = choices.mcp
+    .filter((name) => registry.mcp[name].requires && !commandExists(registry.mcp[name].command))
+    .map((name) => ({ command: registry.mcp[name].requires, why: `${name} MCP server` }));
+  for (const skill of missingUiSkills(root, registry.cases, choices.ui)) installs.push({ command: skill.install, why: `${skill.name} UI skill` });
+  return installs;
+}
+
 function printNextSteps(root, choices, registry) {
   const missingEnv = choices.mcp.flatMap((name) => registry.mcp[name].env || []).filter((name) => !process.env[name]);
-  const requires = choices.mcp.map((name) => registry.mcp[name].requires).filter(Boolean);
+  const installs = thirdPartyInstalls(root, choices, registry);
   out('');
   if (missingEnv.length) out(`Set these environment variables for MCP: ${missingEnv.join(', ')}`);
-  for (const command of requires) out(`Install: ${command}`);
-  const uiMissing = missingUiSkills(root, registry.cases, choices.ui);
-  if (uiMissing.length) {
-    out('Install the UI skills you chose, then run: npx dui14/vibe-coding-workflow sync');
-    for (const skill of uiMissing) out(`  ${skill.install}`);
+  if (installs.length) {
+    out('Install these yourself (third-party, not bundled):');
+    const width = Math.max(...installs.map((item) => item.command.length));
+    for (const item of installs) out(`  ${item.command.padEnd(width)}  # ${item.why}`);
+    if (installs.some((item) => item.why.endsWith('UI skill'))) out('  then run: npx dui14/vibe-coding-workflow sync');
   }
   out('Next:');
   if (choices.caseId === '1') out('  1. Describe your project in idea.md');
@@ -100,6 +118,7 @@ export async function runInit(args) {
       out('Nothing written.');
       return 1;
     }
+    if (!args.dryRun) ensureGitRepo(root);
     const manifest = existing ?? newManifest(choices);
     Object.assign(manifest, { agents: choices.agents, case: choices.caseId, mcp: choices.mcp, ui: choices.ui });
     const corePlan = buildCorePlan({ cases: registry.cases, caseId: choices.caseId, overrides: teamOverride(choices.team) });
@@ -114,6 +133,10 @@ export async function runInit(args) {
     out(configureGitHooks(root, GITHOOKS_DIR));
     printNextSteps(root, choices, registry);
     return 0;
+  } catch (error) {
+    if (!(error instanceof PromptCancelled)) throw error;
+    out('Cancelled. Nothing written.');
+    return 1;
   } finally {
     prompter.close();
   }

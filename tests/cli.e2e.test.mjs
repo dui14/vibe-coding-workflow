@@ -96,7 +96,7 @@ test('UI skills are not bundled; init prints install commands and sync picks the
   const result = cli(['init', '--yes', '--case', '1', '--ui', 'impeccable', '--dir', dir]);
   assert.equal(result.status, 0, result.stderr);
   assert.ok(!existsSync(join(dir, '.agents/skills/impeccable')));
-  assert.match(result.stdout, /npx skills add pbakaus\/impeccable/);
+  assert.match(result.stdout, /Install these yourself \(third-party, not bundled\):\n  npx skills add pbakaus\/impeccable  # impeccable UI skill\n  then run: npx dui14\/vibe-coding-workflow sync/);
   assert.match(cli(['doctor', '--dir', dir]).stdout, /UI skill impeccable is not installed/);
 
   mkdirSync(join(dir, '.agents/skills/impeccable'), { recursive: true });
@@ -104,4 +104,13 @@ test('UI skills are not bundled; init prints install commands and sync picks the
   assert.equal(cli(['sync', '--dir', dir]).status, 0);
   assert.ok(existsSync(join(dir, '.claude/skills/impeccable/SKILL.md')));
   assert.doesNotMatch(cli(['doctor', '--dir', dir]).stdout, /UI skill impeccable/);
+});
+
+test('init runs git init in a folder that is not a repository', (t) => {
+  const dir = tempDir(t);
+  const result = cli(['init', '--yes', '--case', '1', '--dir', dir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Initialized a git repository/);
+  assert.ok(existsSync(join(dir, '.git')));
+  assert.equal(git(dir, 'config', '--get', 'core.hooksPath'), '.githooks');
 });
