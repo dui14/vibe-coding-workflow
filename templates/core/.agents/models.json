@@ -1,0 +1,7 @@
+{
+  "claude": {
+    "strong": "opus",
+    "default": "sonnet",
+    "fast": "haiku"
+  }
+}
