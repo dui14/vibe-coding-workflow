@@ -32,7 +32,7 @@ git init                   # only if it is not a git repo yet
 npx dui14/vibe-coding-workflow
 ```
 
-Set the environment variables the installer prints (`CONTEXT7_API_KEY`, `GITHUB_PERSONAL_ACCESS_TOKEN`), then open the folder in Claude Code.
+The installer asks a few questions: use the arrow keys to move, Space to select (where several answers are allowed), and Enter to confirm. Then set the environment variables it prints (`CONTEXT7_API_KEY`, `GITHUB_PERSONAL_ACCESS_TOKEN`) and open the folder in Claude Code.
 
 Case 1, from idea to working code:
 

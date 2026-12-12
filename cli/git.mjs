@@ -12,6 +12,10 @@ export function isGitRepo(root) {
   return git(root, ['rev-parse', '--is-inside-work-tree']) === 'true';
 }
 
+export function initRepo(root) {
+  return git(root, ['init', '-q']) !== null && isGitRepo(root);
+}
+
 export function hooksPath(root) {
   return git(root, ['config', '--get', 'core.hooksPath']);
 }
