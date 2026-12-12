@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - run: git config --global user.email ci@example.com && git config --global user.name ci
-      - run: node --test tests/writer.test.mjs tests/prompt.test.mjs tests/system-model.test.mjs tests/adapters-core.test.mjs
+      - run: node --test tests/writer.test.mjs tests/prompt.test.mjs tests/system-model.test.mjs tests/adapters-core.test.mjs tests/traffic.test.mjs
 
   hooks:
     name: hooks / ${{ matrix.os }}
