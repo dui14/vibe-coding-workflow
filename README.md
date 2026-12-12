@@ -2,6 +2,10 @@
 
 ![](https://komarev.com/ghpvc/?username=dui14&label=Views&color=3b82f6&style=for-the-badge)   ![](https://img.shields.io/github/stars/dui14/vibe-coding-workflow?style=for-the-badge&color=facc15&label=Stars)   ![](https://img.shields.io/github/forks/dui14/vibe-coding-workflow?style=for-the-badge&color=8b5cf6&label=Forks)   ![](https://img.shields.io/badge/dynamic/json?style=for-the-badge&color=22c55e&label=Clones&query=$.count&url=https://raw.githubusercontent.com/dui14/vibe-coding-workflow/main/.github/traffic.json)  
 
+<p align="center">
+  <img src="https://duii.dev/media/projects/vibe-coding-workflow/workflow-800.webp?v=99fd660d" alt="Vibe-coding Workflow: idea, context and specs, approval, build, verified" width="800">
+</p>
+
 > One prompt. Structured context. Human-reviewed specs. Verified implementation.
 
 Describe your idea. The agent writes the project context and feature specs. You review them and approve. Then the agents build feature by feature, and a feature counts as done only when its acceptance commands pass.
