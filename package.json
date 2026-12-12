@@ -1,0 +1,26 @@
+{
+  "name": "vibe-coding-workflow",
+  "version": "0.2.0",
+  "description": "Spec-first, approval-gated agent team workflow for AI coding agents.",
+  "type": "module",
+  "bin": {
+    "vibe-coding-workflow": "bin/cli.mjs"
+  },
+  "files": [
+    "bin",
+    "cli",
+    "registry",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dui14/vibe-coding-workflow.git"
+  },
+  "license": "MIT"
+}

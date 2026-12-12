@@ -1,0 +1,53 @@
+{
+  "orchestratorOnly": true,
+  "approval": {
+    "keyword": "approve",
+    "plansDir": "spec/plans"
+  },
+  "maxParallel": 3,
+  "maxAttempts": 3,
+  "defaults": {
+    "effort": "medium"
+  },
+  "escalate": {
+    "security": "strong",
+    "data": "strong"
+  },
+  "externalAgents": ["Explore", "Plan", "claude-code-guide"],
+  "roles": {
+    "orchestrator": {
+      "tier": "inherit",
+      "writes": [],
+      "needsApproval": false
+    },
+    "scout": {
+      "tier": "fast",
+      "effort": "low",
+      "writes": [],
+      "needsApproval": false
+    },
+    "planner": {
+      "tier": "strong",
+      "writes": ["spec/**", "ai-context/**", "docs/**", "**/AGENTS.md", ".agents/skills/**", ".agents/project.json"],
+      "needsApproval": false
+    },
+    "builder": {
+      "tier": "default",
+      "writes": ["**"],
+      "deny": [".agents/**", ".claude/**", ".githooks/**", "spec/**", "ai-context/**"],
+      "needsApproval": true
+    },
+    "worker": {
+      "tier": "fast",
+      "effort": "low",
+      "writes": ["**"],
+      "deny": [".claude/**", ".githooks/**", "spec/plans/**", ".agents/hooks/**", ".agents/team.json", ".agents/models.json", ".agents/git.json"],
+      "needsApproval": true
+    },
+    "reviewer": {
+      "tier": "default",
+      "writes": [],
+      "needsApproval": false
+    }
+  }
+}

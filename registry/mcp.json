@@ -1,0 +1,31 @@
+{
+  "context7": {
+    "description": "Live library documentation",
+    "type": "http",
+    "url": "https://mcp.context7.com/mcp",
+    "headers": { "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}" },
+    "env": ["CONTEXT7_API_KEY"]
+  },
+  "github": {
+    "description": "Issues, pull requests, repository search",
+    "type": "http",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "headers": { "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}" },
+    "env": ["GITHUB_PERSONAL_ACCESS_TOKEN"]
+  },
+  "playwright": {
+    "description": "Browser automation for UI verification",
+    "type": "stdio",
+    "command": "npx",
+    "args": ["@playwright/mcp@latest"],
+    "env": []
+  },
+  "codegraph": {
+    "description": "Code graph navigation for larger codebases",
+    "type": "stdio",
+    "command": "codegraph",
+    "args": ["serve", "--mcp"],
+    "env": [],
+    "requires": "npm install -g @colbymchenry/codegraph"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "base": "auto",
+  "strategy": "branch",
+  "protectBase": true,
+  "baseWritable": ["spec/**", "ai-context/**", "docs/**", "**/AGENTS.md", ".agents/project.json", ".agents/skills/**"],
+  "prefixes": ["feat", "fix", "docs", "refactor", "test", "perf", "chore"],
+  "worktreeDir": ".worktrees"
+}
