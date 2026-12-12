@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: node --test tests/writer.test.mjs tests/prompt.test.mjs tests/system-model.test.mjs tests/adapters-core.test.mjs
+
+  hooks:
+    name: hooks / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: node --test tests/hooks-lib.test.mjs tests/hooks.e2e.test.mjs
+
+  claude:
+    name: claude / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: node --test tests/cli.e2e.test.mjs
+
+  adapter:
+    name: ${{ matrix.tool }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [copilot, codex, gemini]
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: node --test tests/adapter-${{ matrix.tool }}.test.mjs
+
+  smoke:
+    name: smoke / node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - name: Every test file runs in a job
+        shell: bash
+        run: |
+          for file in tests/*.test.mjs; do
+            name=$(basename "$file" .test.mjs)
+            case "$name" in
+              adapter-*) grep -qE "tool: \[.*\b${name#adapter-}\b" .github/workflows/ci.yml ;;
+              *) grep -qF "$file" .github/workflows/ci.yml ;;
+            esac || { echo "::error::$file is not run by any CI job"; exit 1; }
+          done
+      - name: Init with every tool, twice, then doctor
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/smoke"
+          mkdir -p "$dir"
+          node bin/cli.mjs init --yes --dir "$dir" --agents claude,copilot,codex,gemini
+          second=$(node bin/cli.mjs init --yes --dir "$dir" --agents claude,copilot,codex,gemini)
+          echo "$second"
+          if echo "$second" | grep -E '^(Core|Adapters):' | grep -qE '(created|updated|merged) [1-9]'; then
+            echo "::error::second init changed files"
+            exit 1
+          fi
+          node bin/cli.mjs doctor --dir "$dir"
+          for file in CLAUDE.md .github/copilot-instructions.md .codex/config.toml .gemini/settings.json; do
+            test -f "$dir/$file" || { echo "::error::missing $file"; exit 1; }
+          done
