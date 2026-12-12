@@ -1,0 +1,44 @@
+{
+  "baseSkills": ["orchestrate", "clarify-plan", "code-review", "finish-feature", "fix-bug", "remember", "derive-skills", "map-system", "prove-flow"],
+  "uiSkills": {
+    "design-taste-frontend": {
+      "description": "Landing pages and new art direction",
+      "install": "npx skills add https://github.com/Leonxlnx/taste-skill --skill design-taste-frontend"
+    },
+    "impeccable": {
+      "description": "Product UI consistency, review and polish",
+      "install": "npx skills add pbakaus/impeccable"
+    },
+    "ui-ux-pro-max": {
+      "description": "Dashboards, SaaS and design systems",
+      "install": "npx skills add https://github.com/nextlevelbuilder/ui-ux-pro-max-skill --skill ui-ux-pro-max"
+    }
+  },
+  "cases": {
+    "1": {
+      "label": "Build from nothing",
+      "skills": ["bootstrap"],
+      "mcp": ["context7", "github", "playwright"],
+      "blueprints": ["security-audit"],
+      "files": ["idea.md"],
+      "tools": ["gitleaks", "semgrep"]
+    },
+    "2": {
+      "label": "Half-built source",
+      "skills": ["bootstrap", "onboard-codebase", "characterize-tests", "codegraph"],
+      "mcp": ["context7", "github", "playwright", "codegraph"],
+      "blueprints": ["security-audit", "triage-bug", "perf-profile"],
+      "files": [],
+      "tools": ["gitleaks", "semgrep"]
+    },
+    "3": {
+      "label": "Scale a finished product",
+      "skills": ["onboard-codebase", "characterize-tests", "codegraph"],
+      "mcp": ["context7", "github", "playwright", "codegraph"],
+      "blueprints": ["security-audit", "triage-bug", "perf-profile", "perf-scale", "devops-readiness", "observability"],
+      "files": [],
+      "tools": ["gitleaks", "semgrep", "trivy", "k6"]
+    }
+  },
+  "gitignore": ["CLAUDE.local.md", ".claude/settings.local.json", ".agents/.cache/", ".worktrees/"]
+}
