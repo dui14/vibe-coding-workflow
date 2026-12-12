@@ -8,13 +8,11 @@ These rules are for developing this repository. The file that ships to users is 
 |---|---|
 | `bin/cli.mjs` | CLI entry (`npx dui14/vibe-coding-workflow`) |
 | `cli/` | Commands (`init`, `sync`, `doctor`), writer, manifest, detection |
-| `cli/adapters/` | One adapter per coding agent. Phase 1: `claude.mjs` |
+| `cli/adapters/` | One adapter per coding agent: claude, copilot, codex, gemini |
 | `registry/` | Neutral MCP server list and case definitions |
 | `templates/core/` | Everything copied into a user project, agent-independent |
 | `tests/` | `node --test` suites (unit and end-to-end) |
 | `docs/` | User documentation |
-| `PLAN.md` | Phase 2: adapters for other agents |
-| `BENCHMARK.md` | Predicted and measured before/after results |
 
 ## Rules
 
