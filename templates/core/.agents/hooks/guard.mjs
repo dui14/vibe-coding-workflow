@@ -9,6 +9,7 @@ import {
   gitState,
   mainRoot,
   resolveRole,
+  planGateActive,
   hasApprovedPlan,
   applyEdit,
   checkPlanEdit,
@@ -18,30 +19,27 @@ import {
 } from './lib.mjs';
 
 const input = await readInput();
-const toolInput = input.tool_input || {};
-const file = toolInput.file_path || toolInput.notebook_path;
-if (!file) process.exit(0);
+if (input.files.length === 0) process.exit(0);
 
 const root = projectRoot(input);
 const { team, gitCfg } = loadConfig(root);
-const absolute = isAbsolute(file) ? file : resolve(root, file);
-const workRoot = workRootFor(absolute, root);
-const rel = relativeInside(workRoot, absolute);
 const plansRoot = mainRoot(root);
 const plansDir = team.approval?.plansDir || 'spec/plans';
+const approved = hasApprovedPlan(plansRoot, plansDir);
+const role = resolveRole(input, team);
+const planGate = planGateActive(input, team);
 
-if (rel !== null && matchesAny(rel, [`${plansDir}/*.md`])) {
-  const current = existsSync(absolute) ? readFileSync(absolute, 'utf8') : '';
-  const reason = checkPlanEdit({ current, next: applyEdit(current, input.tool_name, toolInput) });
+for (const file of input.files) {
+  const absolute = isAbsolute(file) ? file : resolve(input.cwd || root, file);
+  const workRoot = workRootFor(absolute, root);
+  const rel = relativeInside(workRoot, absolute);
+
+  if (rel !== null && matchesAny(rel, [`${plansDir}/*.md`])) {
+    const current = existsSync(absolute) ? readFileSync(absolute, 'utf8') : '';
+    const reason = checkPlanEdit({ current, next: applyEdit(current, input.tool_name, input.tool_input) });
+    if (reason) deny(reason);
+  }
+
+  const reason = checkWrite({ rel, role, team, gitCfg, git: gitState(workRoot, gitCfg), approved, planGate });
   if (reason) deny(reason);
 }
-
-const reason = checkWrite({
-  rel,
-  role: resolveRole(input, team),
-  team,
-  gitCfg,
-  git: gitState(workRoot, gitCfg),
-  approved: hasApprovedPlan(plansRoot, plansDir)
-});
-if (reason) deny(reason);

@@ -6,16 +6,75 @@ export const CLOSED_STATUSES = ['done', 'cancelled'];
 export const PENDING_STATUSES = ['awaiting-approval', 'amended'];
 export const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 
-export async function readInput() {
+export const TOOLS = ['claude', 'copilot', 'codex', 'gemini'];
+const FILE_KEYS = ['file_path', 'filePath', 'notebook_path', 'absolute_path', 'target_file', 'path'];
+const LIST_KEYS = ['files', 'filePaths', 'paths'];
+const PATCH_HEADER = /^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm;
+
+export function toolFromArgs(argv = process.argv.slice(2)) {
+  const index = argv.indexOf('--tool');
+  const tool = index >= 0 ? argv[index + 1] : 'claude';
+  return TOOLS.includes(tool) ? tool : 'claude';
+}
+
+function parseMaybeJson(value) {
+  if (typeof value !== 'string') return value || {};
+  try {
+    return JSON.parse(value);
+  } catch {
+    return { command: value };
+  }
+}
+
+export function patchFiles(text = '') {
+  return [...String(text).matchAll(PATCH_HEADER)].map((match) => (match[1] || match[2]).trim());
+}
+
+export function filesFromToolInput(toolInput = {}) {
+  const files = [];
+  for (const key of FILE_KEYS) if (typeof toolInput[key] === 'string') files.push(toolInput[key]);
+  for (const key of LIST_KEYS) {
+    for (const item of Array.isArray(toolInput[key]) ? toolInput[key] : []) {
+      if (typeof item === 'string') files.push(item);
+      else if (item && typeof item === 'object') files.push(...filesFromToolInput(item));
+    }
+  }
+  for (const value of Object.values(toolInput)) {
+    if (typeof value === 'string' && value.includes('*** Begin Patch')) files.push(...patchFiles(value));
+    if (Array.isArray(value)) value.filter((item) => typeof item === 'string' && item.includes('*** Begin Patch')).forEach((item) => files.push(...patchFiles(item)));
+  }
+  return [...new Set(files)];
+}
+
+export function patchText(toolInput = {}) {
+  const values = Object.values(toolInput).flatMap((value) => (Array.isArray(value) ? value : [value]));
+  return values.find((value) => typeof value === 'string' && value.includes('*** Begin Patch')) || null;
+}
+
+export function normalizeInput(raw = {}, tool = 'claude') {
+  const toolInput = parseMaybeJson(raw.tool_input ?? raw.toolInput ?? raw.toolArgs ?? raw.tool_args);
+  return {
+    ...raw,
+    tool,
+    tool_name: raw.tool_name ?? raw.toolName ?? '',
+    tool_input: toolInput,
+    prompt: raw.prompt ?? raw.userPrompt ?? raw.user_prompt ?? '',
+    stop_hook_active: Boolean(raw.stop_hook_active ?? raw.stopHookActive),
+    files: filesFromToolInput(toolInput)
+  };
+}
+
+export async function readInput(tool = toolFromArgs()) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
+  let parsed = {};
   try {
-    return JSON.parse(raw);
+    parsed = raw ? JSON.parse(raw) : {};
   } catch {
-    return {};
+    parsed = {};
   }
+  return normalizeInput(parsed, tool);
 }
 
 export function readJson(path, fallback) {
@@ -27,7 +86,16 @@ export function readJson(path, fallback) {
 }
 
 export function projectRoot(input = {}) {
-  return resolve(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
+  const fromEnv = process.env.CLAUDE_PROJECT_DIR || process.env.GEMINI_PROJECT_DIR;
+  if (fromEnv) return resolve(fromEnv);
+  const start = resolve(input.cwd || process.cwd());
+  let dir = start;
+  while (true) {
+    if (existsSync(join(dir, '.agents', 'team.json'))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return start;
+    dir = parent;
+  }
 }
 
 export function loadConfig(root) {
@@ -126,8 +194,13 @@ export function mainRoot(root) {
 }
 
 export function resolveRole(input, team) {
+  if (input.tool && input.tool !== 'claude') return null;
   if (input.agent_id) return input.agent_type || 'general-purpose';
   return team.orchestratorOnly ? 'orchestrator' : null;
+}
+
+export function planGateActive(input, team) {
+  return Boolean(input.tool && input.tool !== 'claude' && team.orchestratorOnly);
 }
 
 export function readStatus(text = '') {
@@ -175,7 +248,14 @@ export function hasApprovedPlan(root, plansDir) {
 }
 
 export function applyEdit(current, toolName, toolInput = {}) {
-  if (toolName === 'Write') return toolInput.content ?? '';
+  const patch = patchText(toolInput);
+  if (patch) {
+    const added = patch.split(/\r?\n/).filter((line) => line.startsWith('+')).map((line) => line.slice(1)).join('\n');
+    const status = readStatus(added);
+    return status ? setStatus(current, status) : current;
+  }
+  if (toolName === 'Write' || (toolInput.content !== undefined && toolInput.old_string === undefined)) return toolInput.content ?? '';
+  if (toolInput.old_string !== undefined && toolName !== 'Edit' && toolName !== 'MultiEdit') toolName = 'Edit';
   const edits = toolName === 'MultiEdit' ? toolInput.edits || [] : toolName === 'Edit' ? [toolInput] : null;
   if (!edits) return null;
   let text = current;
@@ -200,7 +280,7 @@ export function checkPlanEdit({ current, next }) {
   return null;
 }
 
-export function checkWrite({ rel, role, team, gitCfg, git: state, approved }) {
+export function checkWrite({ rel, role, team, gitCfg, git: state, approved, planGate = false }) {
   if (rel === null) {
     return role ? 'Writes outside the project are not allowed for team agents.' : null;
   }
@@ -216,6 +296,9 @@ export function checkWrite({ rel, role, team, gitCfg, git: state, approved }) {
     if (spec.needsApproval && !approved) {
       return `Role "${role}" needs an approved plan in ${team.approval?.plansDir || 'spec/plans'}. Ask the user to review the plan and type the approval keyword.`;
     }
+  }
+  if (planGate && !approved && !matchesAny(rel, gitCfg.baseWritable)) {
+    return `Writing ${rel} needs an approved plan in ${team.approval?.plansDir || 'spec/plans'}. Write or update the plan, show it to the user, and wait for the approval keyword. Documentation paths are allowed: ${(gitCfg.baseWritable || []).join(', ')}.`;
   }
   if (gitCfg.protectBase && state.hasCommits && state.branch && state.branch === state.base && !matchesAny(rel, gitCfg.baseWritable)) {
     return `Writes on the base branch "${state.base}" are blocked. Create or switch to a branch (${(gitCfg.prefixes || []).map((p) => `${p}/...`).join(', ')}) first.`;
@@ -251,6 +334,10 @@ export function writeCache(root, name, value) {
   const dir = join(root, '.agents', '.cache');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${name}.json`), JSON.stringify(value, null, 2));
+}
+
+export function contextMessage(input, message) {
+  return input.tool && input.tool !== 'claude' ? JSON.stringify({ systemMessage: message }) : `${message}\n`;
 }
 
 export function deny(reason) {
