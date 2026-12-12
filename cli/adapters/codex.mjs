@@ -17,7 +17,7 @@ import {
 const MAIN_ROLE = 'orchestrator';
 const EFFORTS = ['low', 'medium', 'high'];
 
-const hook = (script) => ({ type: 'command', command: hookCommand(script, 'codex'), timeout: 30 });
+const hook = (script, timeout = 30) => ({ type: 'command', command: hookCommand(script, 'codex'), timeout });
 
 export function httpServer(server) {
   const table = { url: server.url };
@@ -72,7 +72,7 @@ export function hooksConfig() {
     hooks: {
       PreToolUse: [{ hooks: [hook(HOOK_SCRIPTS.guard)] }],
       UserPromptSubmit: [{ hooks: [hook(HOOK_SCRIPTS.approve)] }],
-      Stop: [{ hooks: [hook(HOOK_SCRIPTS.verify)] }]
+      Stop: [{ hooks: [hook(HOOK_SCRIPTS.verify, 600)] }]
     }
   };
 }
