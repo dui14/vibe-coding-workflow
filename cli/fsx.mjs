@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, chmodSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { hasTable } from './toml.mjs';
 
 export const hash = (content) => createHash('sha256').update(content).digest('hex');
 export const toBuffer = (content) => (Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'));
@@ -102,10 +103,21 @@ function applyAppendLines(root, entry, dryRun) {
   return { path: entry.path, action: current ? 'merged' : 'created' };
 }
 
+function applyTomlTables(root, entry, dryRun) {
+  const abs = join(root, entry.path);
+  const current = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
+  const missing = entry.content.filter((table) => !hasTable(current, table.header));
+  if (missing.length === 0) return { path: entry.path, action: 'unchanged' };
+  const separator = current ? (current.endsWith('\n') ? '\n' : '\n\n') : '';
+  write(abs, `${current}${separator}${missing.map((table) => table.text).join('\n')}`, undefined, dryRun);
+  return { path: entry.path, action: current ? 'merged' : 'created' };
+}
+
 export function applyPlan(root, entries, manifest, { dryRun = false } = {}) {
   manifest.files ??= {};
   return entries.map((entry) => {
     if (entry.strategy === 'json-merge') return applyJsonMerge(root, entry, dryRun);
+    if (entry.strategy === 'toml-tables') return applyTomlTables(root, entry, dryRun);
     if (entry.strategy === 'append-lines') return applyAppendLines(root, entry, dryRun);
     return applyFile(root, entry, manifest, dryRun);
   });

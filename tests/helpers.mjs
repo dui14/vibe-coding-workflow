@@ -30,8 +30,8 @@ export function cli(args, options = {}) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', ...options });
 }
 
-export function runHook(dir, script, input, env = {}) {
-  return spawnSync(process.execPath, [join(dir, '.agents', 'hooks', script)], {
+export function runHook(dir, script, input, env = {}, args = []) {
+  return spawnSync(process.execPath, [join(dir, '.agents', 'hooks', script), ...args], {
     cwd: dir,
     input: JSON.stringify({ cwd: dir, ...input }),
     encoding: 'utf8',

@@ -22,6 +22,7 @@ These rules are for developing this repository. The file that ships to users is 
 - No comments inside code, no emojis.
 - Generated adapter files are never edited by hand; change `templates/core/.agents/` or the adapter.
 - Hook scripts in `templates/core/.agents/hooks/` keep pure logic in `lib.mjs` so it can be unit tested.
-- A new agent adapter exports `id`, `label`, `detect`, `plan`, `generatedPrefixes`, and ships with tests and `docs/tools/<agent>.md`.
+- A new agent adapter is one file `cli/adapters/<agent>.mjs` with a default export: `id`, `label`, `detect`, `plan`, `generatedPrefixes`, and optionally `order`, `defaultModels`, `jsonFiles`, `doctor`. It is loaded automatically; do not edit `index.mjs`. Shared helpers live in `cli/adapters/_shared.mjs`. It ships with `tests/adapter-<agent>.test.mjs` and `docs/tools/<agent>.md`.
+- Hooks are shared by every agent. Non-Claude tools call them with `--tool <id>`; input is normalized in `lib.mjs`.
 - Every behavior change needs a test. Run `npm test` before proposing a change; all tests must pass.
 - Keep `README.md` short; details belong in `docs/`.

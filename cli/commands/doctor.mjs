@@ -6,12 +6,12 @@ import { readManifest } from '../manifest.mjs';
 import { loadRegistry } from '../registry.mjs';
 import { commandExists } from '../detect.mjs';
 import { isGitRepo, hooksPath } from '../git.mjs';
-import { parseFrontmatter } from '../adapters/claude.mjs';
+import { parseFrontmatter, modelsFor } from '../adapters/_shared.mjs';
+import { adapterById } from '../adapters/index.mjs';
 import { missingUiSkills } from '../core.mjs';
 import { out } from '../report.mjs';
 
 const CONFIG_FILES = ['.agents/team.json', '.agents/models.json', '.agents/git.json', '.agents/project.json'];
-const ADAPTER_JSON = { claude: ['.claude/settings.json', '.mcp.json'] };
 const HOOK_SCRIPTS = ['lib.mjs', 'guard.mjs', 'dispatch.mjs', 'approve.mjs', 'verify.mjs', 'protect-base.mjs'];
 const GITHOOKS_DIR = '.githooks';
 
@@ -41,26 +41,28 @@ function checkSkills(root, checks) {
   }
 }
 
-function checkTeam(root, checks) {
+function checkTeam(root, adapters, checks) {
   const team = readJsonFile(join(root, '.agents', 'team.json'), null);
-  const models = readJsonFile(join(root, '.agents', 'models.json'), {});
   if (!team) return;
   for (const [role, spec] of Object.entries(team.roles || {})) {
     if (!existsSync(join(root, '.agents', 'agents', `${role}.md`))) checks.push(['fail', `Role "${role}" has no .agents/agents/${role}.md`]);
-    for (const [agent, tiers] of Object.entries(models)) {
-      if (spec.tier && spec.tier !== 'inherit' && !tiers[spec.tier]) checks.push(['fail', `models.json "${agent}" has no model for tier "${spec.tier}" (role ${role})`]);
+    for (const adapter of adapters) {
+      const tiers = modelsFor(root, adapter);
+      if (spec.tier && spec.tier !== 'inherit' && !tiers[spec.tier]) checks.push(['warn', `No ${adapter.label} model for tier "${spec.tier}" (role ${role}); set it in .agents/models.json under "${adapter.id}" or the tool's default model is used`]);
     }
   }
 }
 
-function checkDrift(root, manifest, checks) {
+function checkDrift(root, manifest, adapters, checks) {
+  const prefixes = adapters.flatMap((adapter) => adapter.generatedPrefixes);
+  const generated = (path) => prefixes.some((prefix) => path.startsWith(prefix));
   for (const [path, recorded] of Object.entries(manifest.files)) {
     const abs = join(root, path);
     if (!existsSync(abs)) {
-      if (path.startsWith('.claude/')) checks.push(['warn', `${path} is missing; run sync`]);
+      if (generated(path)) checks.push(['warn', `${path} is missing; run sync`]);
       continue;
     }
-    if (path.startsWith('.claude/') && hash(readFileSync(abs)) !== recorded) {
+    if (generated(path) && hash(readFileSync(abs)) !== recorded) {
       checks.push(['warn', `${path} was edited by hand; sync will not overwrite it`]);
     }
   }
@@ -89,10 +91,12 @@ export async function runDoctor(args) {
   }
   const registry = loadRegistry();
   CONFIG_FILES.forEach((path) => checkJson(root, path, checks));
-  manifest.agents.forEach((agent) => (ADAPTER_JSON[agent] || []).forEach((path) => checkJson(root, path, checks)));
+  const adapters = manifest.agents.map(adapterById);
+  adapters.forEach((adapter) => (adapter.jsonFiles || []).forEach((path) => checkJson(root, path, checks)));
   checkSkills(root, checks);
-  checkTeam(root, checks);
-  checkDrift(root, manifest, checks);
+  checkTeam(root, adapters, checks);
+  checkDrift(root, manifest, adapters, checks);
+  for (const adapter of adapters) if (adapter.doctor) checks.push(...adapter.doctor(root, { manifest, registry }));
   checkContext(root, checks);
 
   for (const script of HOOK_SCRIPTS) {
