@@ -13,17 +13,22 @@ export function mergeTraffic(previous, clones) {
 }
 
 async function main() {
-  const [repo, file] = process.argv.slice(2);
+  const [repo, file, historyFile] = process.argv.slice(2);
   const token = process.env.GH_TOKEN;
-  if (!repo || !file || !token) throw new Error('usage: GH_TOKEN=... node traffic.mjs <owner/repo> <file>');
+  if (!repo || !file || !historyFile || !token) {
+    throw new Error('usage: GH_TOKEN=... node traffic.mjs <owner/repo> <file> <history-file>');
+  }
   const response = await fetch(`https://api.github.com/repos/${repo}/traffic/clones`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
   });
   if (!response.ok) throw new Error(`GitHub API ${response.status}: ${await response.text()}`);
-  const previous = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const previous = existsSync(historyFile)
+    ? JSON.parse(readFileSync(historyFile, 'utf8'))
+    : existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   const next = mergeTraffic(previous, await response.json());
-  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`clones: ${next.count} (${Object.keys(next.days).length} days recorded)`);
+  writeFileSync(historyFile, `${JSON.stringify(next, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ count: next.count, uniques: next.uniques, base: next.base }, null, 2)}\n`);
+  console.log(`clones: ${next.count}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

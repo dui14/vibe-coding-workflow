@@ -23,12 +23,11 @@ jobs:
       - name: Fetch clone stats
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: node .github/scripts/traffic.mjs "${{ github.repository }}" .github/traffic.json
-      - name: Commit changes
+        run: node .github/scripts/traffic.mjs "${{ github.repository }}" .github/traffic.json .github/traffic-history.json      - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/traffic.json
+          git add .github/traffic.json .github/traffic-history.json
           git diff --cached --quiet && exit 0
           git commit -m "chore: update traffic stats"
           git push
