@@ -44,10 +44,14 @@ function checkSkills(root, checks) {
 function checkTeam(root, adapters, checks) {
   const team = readJsonFile(join(root, '.agents', 'team.json'), null);
   if (!team) return;
+  const tiersFor = new Map(adapters.map((adapter) => [adapter, modelsFor(root, adapter)]));
+  for (const [adapter, tiers] of tiersFor) {
+    if (!Object.keys(tiers).length) checks.push(['info', `${adapter.label} uses its default model for every role; set tiers in .agents/models.json under "${adapter.id}" to choose`]);
+  }
   for (const [role, spec] of Object.entries(team.roles || {})) {
     if (!existsSync(join(root, '.agents', 'agents', `${role}.md`))) checks.push(['fail', `Role "${role}" has no .agents/agents/${role}.md`]);
-    for (const adapter of adapters) {
-      const tiers = modelsFor(root, adapter);
+    for (const [adapter, tiers] of tiersFor) {
+      if (!Object.keys(tiers).length) continue;
       if (spec.tier && spec.tier !== 'inherit' && !tiers[spec.tier]) checks.push(['warn', `No ${adapter.label} model for tier "${spec.tier}" (role ${role}); set it in .agents/models.json under "${adapter.id}" or the tool's default model is used`]);
     }
   }

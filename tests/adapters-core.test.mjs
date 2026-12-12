@@ -94,3 +94,18 @@ test('hooks run for a non-claude tool with the plan gate', (t) => {
   assert.match(JSON.parse(approved.stdout).systemMessage, /approved spec\/plans\/feat-a\.md/);
   assert.equal(runHook(dir, 'guard.mjs', patch('src/app.ts'), {}, codex).status, 0);
 });
+
+test('doctor reports one info line for an adapter with no models instead of a warning per role', (t) => {
+  const dir = gitRepo(t);
+  assert.equal(cli(['init', '--yes', '--dir', dir, '--agents', 'codex']).status, 0);
+  let doctor = cli(['doctor', '--dir', dir]);
+  assert.equal(doctor.status, 0);
+  assert.match(doctor.stdout, /info +Codex CLI uses its default model for every role/);
+  assert.doesNotMatch(doctor.stdout, /No Codex CLI model for tier/);
+  const modelsPath = join(dir, '.agents', 'models.json');
+  const models = JSON.parse(readFileSync(modelsPath, 'utf8'));
+  writeFileSync(modelsPath, JSON.stringify({ ...models, codex: { strong: 'gpt-x' } }));
+  doctor = cli(['doctor', '--dir', dir]);
+  assert.match(doctor.stdout, /No Codex CLI model for tier "fast"/);
+  assert.doesNotMatch(doctor.stdout, /uses its default model/);
+});
