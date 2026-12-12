@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { commandExists } from '../detect.mjs';
 import {
   renderFrontmatter,
   fieldValue,
@@ -104,8 +103,7 @@ const copilot = {
   detect(dir) {
     return existsSync(join(dir, INSTRUCTIONS_FILE))
       || existsSync(join(dir, '.github', 'agents'))
-      || existsSync(join(dir, '.vscode'))
-      || commandExists('code');
+      || existsSync(join(dir, '.vscode'));
   },
   plan(root, { manifest, registry }) {
     const team = loadTeam(root);
